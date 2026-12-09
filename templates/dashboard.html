@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ResumeFlow 가상 심사</title>
+  <style>
+    :root { color-scheme: light; font-family: system-ui, sans-serif; color: #142837; background: #eef3f5; }
+    body { max-width: 920px; margin: 0 auto; padding: 2rem 1rem; line-height: 1.55; }
+    section { padding: 1.25rem; background: #fff; border: 1px solid #cdd9de; border-radius: .6rem; margin: 1rem 0; }
+    h1, h2, h3 { margin: 0 0 .7rem; }
+    select, button { font: inherit; padding: .45rem .65rem; }
+    button { background: #155e62; color: #fff; border: 1px solid #155e62; border-radius: .3rem; cursor: pointer; }
+    button[disabled] { opacity: .6; cursor: wait; }
+    table { width: 100%; border-collapse: collapse; text-align: left; }
+    th, td { padding: .5rem; border-bottom: 1px solid #dce5e8; overflow-wrap: anywhere; }
+    a { color: #145e72; }
+    dt { font-weight: 650; }
+    dd { margin: 0 0 .5rem; }
+  </style>
+</head>
+<body>
+  <header><h1>ResumeFlow 가상 심사</h1></header>
+  <main>
+    <section>
+      <h2>심사 시작</h2>
+      <form id="screening">
+        <label for="scenario">가상 시나리오</label>
+        <select id="scenario" name="scenario">
+          <option value="in_band">희망 연봉 4,500만 원</option>
+          <option value="negotiable">희망 연봉 5,500만 원</option>
+          <option value="unresolved">희망 연봉 미기재</option>
+        </select>
+        <button type="submit">심사 실행</button>
+      </form>
+      <p id="screening-status" role="status" hidden></p>
+    </section>
+
+    {% if not_found %}<p role="status">해당 심사 기록이 없습니다.</p>{% endif %}
+    {% if dossier and dossier.notion_preview %}
+    {% set card = dossier.notion_preview %}
+    <section>
+      <h2>심사 상세</h2>
+      <dl>
+        <dt>작업 ID</dt><dd>{{ card.job_id }}</dd>
+        <dt>판정</dt><dd>{{ card.decision }} · 조율 {{ dossier.reconciliation_attempts }}회</dd>
+        <dt>서류 근거</dt>
+        <dd>
+          {% for evidence in dossier.resume_facts.evidence %}{{ evidence.page_number }}쪽 · {{ evidence.excerpt }}{% else %}확인 필요{% endfor %}
+        </dd>
+        <dt>연봉 MCP</dt>
+        <dd>{{ dossier.salary_evidence.status }}
+          {% if dossier.salary_evidence.rule_id %} · {{ dossier.salary_evidence.rule_id }}{% endif %}
+          {% if dossier.salary_evidence.reason %} · {{ dossier.salary_evidence.reason }}{% endif %}
+        </dd>
+        <dt>실무 의견</dt><dd>{{ card.tech_opinion }}</dd>
+        <dt>HR 의견</dt><dd>{{ card.hr_opinion }}</dd>
+      </dl>
+      {% if dossier.conflict_reasons %}
+      <h3>이견 기록</h3>
+      <ul>{% for reason in dossier.conflict_reasons %}<li>{{ reason }}</li>{% endfor %}</ul>
+      {% endif %}
+      <h3>Notion 카드 미리보기 · 면접 질문</h3>
+      <ol>{% for question in card.interview_questions %}<li>{{ question }}</li>{% endfor %}</ol>
+    </section>
+    {% endif %}
+
+    <section>
+      <h2>심사 이력</h2>
+      {% if jobs %}
+      <table>
+        <thead><tr><th scope="col">시나리오</th><th scope="col">판정</th><th scope="col">기록</th></tr></thead>
+        <tbody>
+          {% for job in jobs %}
+          <tr><td>{{ job.title }}</td><td>{{ job.decision }}</td><td><a href="/?job_id={{ job.job_id }}">상세 보기</a></td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}<p>저장된 가상 심사가 없습니다.</p>{% endif %}
+    </section>
+  </main>
+  <script>
+    const form = document.querySelector('#screening');
+    const status = document.querySelector('#screening-status');
+    const button = form.querySelector('button');
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      button.disabled = true;
+      status.hidden = false;
+      status.textContent = '가상 서류를 심사하고 있습니다.';
+      try {
+        const body = { scenario: form.elements.scenario.value };
+        const response = await fetch('/v1/candidate/screen', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body)
+        });
+        if (!response.ok) throw new Error('screen failed');
+        const result = await response.json();
+        window.location.href = '/?job_id=' + encodeURIComponent(result.job_id);
+      } catch {
+        status.textContent = '심사를 시작하지 못했습니다. 로컬 서버 상태를 확인해 주세요.';
+        button.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

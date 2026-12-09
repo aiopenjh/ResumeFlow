@@ -1,7 +1,7 @@
 from operator import add
 from typing import Annotated, Literal, TypedDict
 
-Position = Literal["advance", "conditional", "hold"]
+Position = Literal["advance", "conditional", "hold", "reject"]
 
 class Opinion(TypedDict):
     position: Position
@@ -12,12 +12,17 @@ class Evidence(TypedDict):
     compensation: str
 
 class ScreeningState(TypedDict, total=False):
+    job_id: str
     candidate_id: str
+    pdf_path: str
+    drive_file_id: str
+    desired_salary_krw: int | None
     applicant_name: str
     target_role: str
     years_of_exp: int
     facts: Evidence
     resume_facts: dict[str, object]
+    salary_evidence: dict[str, object]
     tech_review: Opinion
     hr_review: Opinion
     tech_reply: Opinion
@@ -30,3 +35,6 @@ class ScreeningState(TypedDict, total=False):
     final_decision: Literal["합격", "불합격", "조건부합격"]
     interview_questions: list[str]
     notion_url: str
+    notion_preview: dict[str, object]
+    prompt_versions: dict[str, int]
+    chair_summary: str
